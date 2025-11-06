@@ -1,0 +1,371 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // Necessário para a máscara de CPF
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        primarySwatch: Colors.teal,
+        appBarTheme: AppBarTheme(
+          backgroundColor: Colors.teal.shade700,
+        ),
+      ),
+      home: const Scaffold(
+        backgroundColor: Color(0xFFF5F5F5),
+        body: RegistrationScreen(),
+      ),
+    );
+  }
+}
+
+class RegistrationScreen extends StatefulWidget {
+  const RegistrationScreen({super.key});
+
+  @override
+  State<RegistrationScreen> createState() => _RegistrationScreenState();
+}
+
+class _RegistrationScreenState extends State<RegistrationScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  // --- Controladores para os campos de senha ---
+  final _dateController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController(); // NOVO
+  
+  bool _isPasswordObscured = true;
+  bool _isConfirmPasswordObscured = true;
+  
+  String _nome = '';
+  String _cpf = '';
+  String _email = '';
+  String _senha = '';
+
+  @override
+  void dispose() {
+    _dateController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose(); // NOVO
+    super.dispose();
+  }
+
+  // --- MÉTODOS DE AÇÃO ---
+
+  Future<void> _selectDate(BuildContext context) async {
+    // ... (código do showDatePicker sem alterações) ...
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1900),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) {
+      String formattedDate = "${picked.day.toString().padLeft(2, '0')}/"
+                           "${picked.month.toString().padLeft(2, '0')}/"
+                           "${picked.year}";
+      setState(() {
+        _dateController.text = formattedDate;
+      });
+    }
+  }
+  
+  void _submitForm() {
+    // 1. Pede ao "gerente" (Form) para validar todos os campos
+    if (_formKey.currentState!.validate()) {
+      // SUCESSO
+      _formKey.currentState!.save();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Usuário cadastrado com sucesso!'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+      
+      _formKey.currentState!.reset();
+      _dateController.clear();
+      _passwordController.clear(); // Limpa no sucesso
+      _confirmPasswordController.clear(); // Limpa no sucesso
+      setState(() {
+         _isPasswordObscured = true;
+         _isConfirmPasswordObscured = true;
+      });
+      
+    } else {
+      // FALHA NA VALIDAÇÃO
+       ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Por favor, corrija os erros no formulário.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+       
+      // --- Limpar senhas se não baterem ---
+      // Verifica se o erro foi especificamente a senha
+      if (_passwordController.text != _confirmPasswordController.text) {
+         // Limpa ambos os campos para forçar o usuário a digitá-los novamente
+         _passwordController.clear();
+         _confirmPasswordController.clear();
+      }
+    }
+  }
+
+  // --- MÉTODOS DE VALIDAÇÃO (TODOS AGRUPADOS) ---
+  
+  String? _validateNome(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Por favor, digite seu nome completo';
+    }
+    final parts = value.trim().split(' ');
+    if (parts.length < 2 || parts[1].isEmpty) {
+      return 'Por favor, digite seu nome e sobrenome';
+    }
+    return null;
+  }
+  
+  String? _validateDataNascimento(String? value) {
+     if (value == null || value.isEmpty) {
+      return 'Por favor, selecione sua data de nascimento';
+    }
+    return null;
+  }
+
+  String? _validateCPF(String? value) {
+     if (value == null || value.isEmpty) {
+      return 'Por favor, digite seu CPF';
+    }
+    final digitsOnly = value.replaceAll(RegExp(r'\D'), '');
+    if (digitsOnly.length != 11) {
+       return 'O CPF deve conter 11 dígitos';
+    }
+    return null;
+  }
+
+  String? _validateEmail(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Por favor, digite seu e-mail';
+    }
+    final regExp = RegExp(
+        r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+");
+    if (!regExp.hasMatch(value)) {
+      return 'Formato de e-mail inválido (ex: nome@dominio.com)';
+    }
+    return null;
+  }
+  
+  String? _validateSenha(String? value) {
+     if (value == null || value.isEmpty) {
+      return 'Por favor, digite uma senha';
+    }
+    if (value.length < 6) {
+      _confirmPasswordController.clear();
+      return 'A senha deve ter no mínimo 6 caracteres';
+    }
+    return null;
+  }
+  
+  String? _validateConfirmarSenha(String? value) {
+     if (value == null || value.isEmpty) {
+      return 'Por favor, confirme sua senha';
+    }
+     // Aqui usa o CONTROLLER da senha para comparar
+    if (value != _passwordController.text) {
+      //_confirmPasswordController.clear();
+      return 'As senhas não conferem';
+    }
+    return null;
+  }
+
+  // --- CONSTRUÇÃO DA INTERFACE (UI) ---
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          "Formulário para Cadastro",
+          style: TextStyle(color: Colors.white),
+        ),
+        backgroundColor: Colors.teal.shade700,
+        centerTitle: true,
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 500),
+            margin: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.all(24.0),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16.0),
+              boxShadow: [
+                BoxShadow(
+                  // FIX: Replaced deprecated 'withOpacity' with 'Color.fromRGBO'
+                  color: Color.fromRGBO(0, 0, 0, 0.1),
+                  blurRadius: 10,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // --- 1. NOME COMPLETO ---
+                  TextFormField(
+                    decoration: const InputDecoration(labelText: 'Nome Completo'),
+                    validator: _validateNome,
+                    onSaved: (value) => _nome = value!,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- 2. DATA DE NASCIMENTO ---
+                  TextFormField(
+                    controller: _dateController,
+                    decoration: const InputDecoration(
+                      labelText: 'Data de Nascimento',
+                      suffixIcon: Icon(Icons.calendar_today),
+                    ),
+                    readOnly: true,
+                    onTap: () => _selectDate(context),
+                    validator: _validateDataNascimento,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- 3. CPF ---
+                  TextFormField(
+                    decoration: const InputDecoration(labelText: 'CPF'),
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      CpfInputFormatter(),
+                    ],
+                    validator: _validateCPF,
+                    onSaved: (value) => _cpf = value!,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- 4. E-MAIL ---
+                  TextFormField(
+                    decoration: const InputDecoration(labelText: 'E-mail'),
+                    keyboardType: TextInputType.emailAddress,
+                    validator: _validateEmail,
+                    onSaved: (value) => _email = value!,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- 5. SENHA ---
+                  TextFormField(
+                    controller: _passwordController, // Já estava
+                    obscureText: _isPasswordObscured,
+                    decoration: InputDecoration(
+                      labelText: 'Senha',
+                      suffixIcon: IconButton(
+                        icon: Icon(_isPasswordObscured
+                            ? Icons.visibility_off
+                            : Icons.visibility),
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordObscured = !_isPasswordObscured;
+                          });
+                        },
+                      ),
+                    ),
+                    validator: _validateSenha,
+                    onSaved: (value) => _senha = value!,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- 6. CONFIRMAR SENHA ---
+                  TextFormField(
+                    controller: _confirmPasswordController,
+                    obscureText: _isConfirmPasswordObscured,
+                    decoration: InputDecoration(
+                      labelText: 'Confirmar Senha',
+                       suffixIcon: IconButton(
+                        icon: Icon(_isConfirmPasswordObscured
+                            ? Icons.visibility_off
+                            : Icons.visibility),
+                        onPressed: () {
+                          setState(() {
+                            _isConfirmPasswordObscured =
+                                !_isConfirmPasswordObscured;
+                          });
+                        },
+                      ),
+                    ),
+                    validator: _validateConfirmarSenha,
+                  ),
+                  const SizedBox(height: 24),
+
+                  // --- BOTÃO DE CADASTRO ---
+                  ElevatedButton(
+                    onPressed: _submitForm,
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: const Text(
+                      'Cadastrar',
+                      style: TextStyle(fontSize: 18),
+                    ),
+                  ),
+
+                  // --- Botão de Ir para Login ---
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () {
+                      // TODO: Adicionar lógica de navegação aqui
+                      // Navigator.pushNamed(context, '/login');
+                    },
+                    child: const Text('Já tem uma conta? Faça login'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- CLASSE DE MÁSCARA (para o CPF) ---
+class CpfInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final newText = newValue.text.replaceAll(RegExp(r'\D'), '');
+    if (newText.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+    final buffer = StringBuffer();
+    int offset = 0;
+    for (int i = 0; i < newText.length; i++) {
+      if (i == 3 || i == 6) {
+        buffer.write('.');
+      } else if (i == 9) {
+        buffer.write('-');
+      }
+      buffer.write(newText[i]);
+    }
+    String maskedText = buffer.toString();
+    if (maskedText.length > 14) {
+      maskedText = maskedText.substring(0, 14);
+    }
+    offset = maskedText.length;
+    return newValue.copyWith(
+      text: maskedText,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+}
